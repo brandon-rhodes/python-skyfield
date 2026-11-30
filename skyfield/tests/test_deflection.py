@@ -4,7 +4,8 @@ Run `design/measure_earth_deflection.py` to draw a quick graph.
 
 """
 from contextlib import contextmanager
-from numpy import arange, diff
+from warnings import catch_warnings, simplefilter
+from numpy import arange, array, diff
 from skyfield import relativity
 from skyfield.api import load, wgs84
 from skyfield.framelib import ecliptic_frame as ef
@@ -116,3 +117,32 @@ def test_earth_deflection_cutoff():
     assert hprime[2] < 1.3e-8   # moment when nadir angle crosses 0.8
     assert hprime[3] > 1.8e-8
     assert hprime[4] > 1.8e-8
+
+def test_deflection_along_the_line_of_sight_is_zero():
+    # When the target lies exactly on the line from the observer through a
+    # deflector, the divisor `1 + qdote` is zero -- and so is the numerator,
+    # because the deflection really is zero in that geometry.  But the
+    # `flag` that detects the case cannot suppress the quotient afterwards:
+    # multiplying a NaN by False gives NaN, not zero.  The NaN then travelled
+    # through apparent() into positions and times, and converting a NaN time
+    # to a datetime raised OverflowError instead of reporting a rise or set.
+    # See https://github.com/skyfielders/python-skyfield/issues/1086
+
+    pe = array([1.0, 0.0, 0.0])       # deflector, relative to the observer
+    positions = [
+        array([-2.0, 0.0, 0.0]),      # target exactly behind the deflector
+        array([-1.0, 0.0, 0.0]),
+        array([-2.0, 1e-8, 0.0]),     # just off the line, still inside the
+        array([-2.0, 1e-12, 0.0]),    # arcsecond cone that `flag` matches
+    ]
+    with catch_warnings():
+        simplefilter('error')         # a divide-by-zero would fail the test
+        for position in positions:
+            d = relativity._compute_deflection(position, pe, 1047.3486)
+            assert (d == 0.0).all(), d
+
+        # A deflector sitting exactly at the observer makes `emag` zero, which
+        # is the other divisor in the same expression.
+        d = relativity._compute_deflection(
+            array([-9.5, 0.3, 0.1]), array([0.0, 0.0, 0.0]), 332946.050895)
+        assert (d == 0.0).all(), d

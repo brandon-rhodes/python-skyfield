@@ -156,8 +156,16 @@ def _compute_deflection(position, pe, rmass):
 
     # Compute scalar factors.
 
-    fac1 = 2.0 * GS / (C * C * emag * AU_M * rmass)
-    fac2 = 1.0 + qdote
+    # Both divisors can be zero. `emag` is zero when the deflector sits
+    # exactly at the observer, and `fac2` is zero when the target lies
+    # exactly on the line from the observer through the deflector. In both
+    # cases the numerator is zero as well, so the deflection is zero, but
+    # `flag` cannot suppress the quotient afterwards: multiplying a NaN by
+    # False gives NaN, not zero. Left alone, that NaN travels on through
+    # apparent() into positions and times, and a NaN time then raises
+    # OverflowError when the caller converts it to a datetime.
+    fac1 = 2.0 * GS / (C * C * where(emag, emag, 1.0) * AU_M * rmass)
+    fac2 = where(flag, 1.0 + qdote, 1.0)
 
     return flag * fac1 * (pdotq * ehat - edotp * qhat) / fac2 * pmag
 

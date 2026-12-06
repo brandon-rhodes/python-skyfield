@@ -148,11 +148,16 @@ class Timescale(object):
         must each have a time zone object as their ``tzinfo`` attribute
         instead of ``None``.
 
+        An empty iterable returns an empty `Time` array.
+
         .. versionadded:: 1.24
 
         """
         tuples = (_datetime_to_utc_tuple(d) for d in datetime_list)
-        return self._utc(array(value) for value in zip(*tuples))
+        columns = tuple(array(value) for value in zip(*tuples))
+        if not columns:
+            return self.tt_jd(array([]))
+        return self._utc(columns)
 
     def utc(self, year, month=1, day=1, hour=0, minute=0, second=0.0):
         """Build a `Time` from a UTC `calendar date`.
@@ -171,11 +176,12 @@ class Timescale(object):
             return self.from_datetime(year)
         if isinstance(year, date):
             return self.from_datetime(datetime.combine(year, _time_zero))
-        if hasattr(year, '__len__') and isinstance(year[0], datetime):
+        a = _to_array
+        year = a(year)
+        if getattr(year, 'ndim', 0) and len(year) and isinstance(year[0], datetime):
             return self.from_datetimes(year)
 
-        a = _to_array
-        tup = a(year), a(month), a(day), a(hour), a(minute), a(second)
+        tup = year, a(month), a(day), a(hour), a(minute), a(second)
         return self._utc(tup)
 
     def _utc(self, tup):

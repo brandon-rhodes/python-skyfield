@@ -279,6 +279,20 @@ def test_building_time_from_list_of_utc_datetimes(ts):
         2442046.5, 2442047.5, 2442048.5, 2442049.5, 2442050.5, 2442051.5,
     ]
 
+def test_building_time_from_empty_calendar_years(ts):
+    for years in ([], (), array([], dtype=int)):
+        assert ts.utc(years).tt.shape == (0,)
+
+
+def test_building_time_from_numpy_scalar_year(ts):
+    assert ts.utc(array(2020)).tt == ts.utc(2020).tt
+
+
+def test_building_time_from_empty_datetimes(ts):
+    assert ts.from_datetimes([]).tt.shape == (0,)
+    assert ts.from_datetimes(iter(())).tt.shape == (0,)
+
+
 def test_building_time_from_python_date(ts):
     d = dt_module.date(2020, 7, 22)
     t = ts.utc(d)

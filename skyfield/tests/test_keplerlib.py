@@ -1,5 +1,5 @@
 import os
-from numpy import pi, seterr, linspace
+from numpy import concatenate, linspace, pi, seterr
 
 from skyfield.api import load
 from skyfield.constants import GM_SUN_DE440_km3_s2 as GM_SUN
@@ -178,6 +178,24 @@ def test_kepler_shape_with_time_of_length_one():
     t = ts.utc(2025, 2, [22])
     p = k.at(t)
     assert p.xyz.au.shape == (3, 1)
+
+def test_propagate_array_holding_a_time_just_after_periapsis():
+    # A time a fraction of a second from a periapsis epoch can send its
+    # bracket into the doubling loop by rounding alone, and the loop used
+    # to widen every bracket in the array, pushing the others past their
+    # roots: the far time below came back millions of km wrong.
+    ts = load.timescale()
+    q, e = 0.924028, 0.994900  # C/1995 O1 (Hale-Bopp), MPC elements
+    k = KeplerOrbit._from_periapsis(
+        q / (1.0 - e) * (1.0 - e * e), e, 89.7422, 281.7922, 130.7147,
+        ts.tt(1997, 3, 29.0338), GM_SUN, 10, 'C/1995 O1')
+    T = k.epoch.tt
+    near = linspace(0.01, 3.0, 200) / 86400.0
+    for sign in 1.0, -1.0:
+        tt = T + sign * concatenate([near, [30.0]])
+        together = k._at(ts.tt_jd(tt))[0][:, -1]
+        alone = k._at(ts.tt_jd(tt[-1]))[0]
+        assert abs(together - alone).max() < 1e-12
 
 # Test various round-trips through the kepler orbit object.
 

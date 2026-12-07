@@ -544,32 +544,38 @@ def propagate(position, velocity, t0, t1, gm):
     copyto(upper, x, where=future)
 
     while (kfun[past] > dt[past]).any():
-        copyto(upper, lower, where=past)
-        lower[past] *= 2
-        copyto(oldx, x, where=past)
-        orb_ind = sum(past, axis=1)
-        x[past] = clip(lower[past], repeat(-bound, orb_ind), repeat(bound, orb_ind))
-        if (x[past] == oldx[past]).any():
+        # Widen only the brackets that do not yet hold the root:
+        # moving one that already does pushes it past the root.
+        grow = past & (kfun > dt)
+        copyto(upper, lower, where=grow)
+        lower[grow] *= 2
+        copyto(oldx, x, where=grow)
+        orb_ind = sum(grow, axis=1)
+        x[grow] = clip(lower[grow], repeat(-bound, orb_ind), repeat(bound, orb_ind))
+        if (x[grow] == oldx[grow]).any():
             raise ValueError('The input delta time (dt) has a value of {0}.'
                              'This is beyond the range of DT for which we '
                              'can reliably propagate states. The limits for '
                              'this GM and initial state are from {1}'
                              'to {2}.'.format(dt, kepler(-bound), kepler(bound)))
-        kfun[past] = kepler_1d(x[past], orb_ind)
+        kfun[grow] = kepler_1d(x[grow], orb_ind)
 
     while (kfun[future] < dt[future]).any():
-        copyto(lower, upper, where=future)
-        upper[future] *= 2
-        copyto(oldx, x, where=future)
-        orb_ind = sum(future, axis=1)
-        x[future] = clip(upper[future], repeat(-bound, orb_ind), repeat(bound, orb_ind))
-        if (x[future] == oldx[future]).any():
+        # Widen only the brackets that do not yet hold the root:
+        # moving one that already does pushes it past the root.
+        grow = future & (kfun < dt)
+        copyto(lower, upper, where=grow)
+        upper[grow] *= 2
+        copyto(oldx, x, where=grow)
+        orb_ind = sum(grow, axis=1)
+        x[grow] = clip(upper[grow], repeat(-bound, orb_ind), repeat(bound, orb_ind))
+        if (x[grow] == oldx[grow]).any():
             raise ValueError('The input delta time (dt) has a value of {0}.'
                              'This is beyond the range of DT for which we '
                              'can reliably propagate states. The limits for '
                              'this GM and initial state are from {1} '
                              'to {2}.'.format(dt, kepler(-bound), kepler(bound)))
-        kfun[future] = kepler_1d(x[future], orb_ind)
+        kfun[grow] = kepler_1d(x[grow], orb_ind)
 
     x = copy(upper)
     copyto(x, (upper+lower)/2, where=(lower<=upper))

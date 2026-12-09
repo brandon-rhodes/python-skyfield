@@ -278,6 +278,12 @@ you provide a parallax indicating that the star is close enough to the
 Solar System that we have been able to measure its distance.  Finally,
 there is even a tiny effect from its radial velocity if it is known.
 
+Note that ``ra_mas_per_year`` is the proper motion in right ascension
+measured as an angle on the sky, μα cos δ, which is the convention used by
+the Hipparcos and Gaia catalogs.  It is not the rate of change of the
+right ascension coordinate itself, which is larger by a factor of
+1/cos δ away from the equator.
+
 Here are all three effects applied to Barnard’s star:
 
 .. testcode::

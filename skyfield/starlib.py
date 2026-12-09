@@ -34,6 +34,12 @@ class Star(object):
     ...                parallax_mas=545.4,
     ...                radial_km_per_s=-110.6)
 
+    The ``ra_mas_per_year`` value is the proper motion in right ascension
+    measured as an angle on the sky, often written μα* = μα cos δ.  This
+    is the convention of the Hipparcos and Gaia catalogs (Gaia's ``pmra``
+    column), not the rate of change of the right ascension coordinate
+    itself, which is larger by a factor of 1/cos δ away from the equator.
+
     See `stars` for a guide to using a `Star` once you have created it.
 
     """

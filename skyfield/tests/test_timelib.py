@@ -279,6 +279,14 @@ def test_building_time_from_list_of_utc_datetimes(ts):
         2442046.5, 2442047.5, 2442048.5, 2442049.5, 2442050.5, 2442051.5,
     ]
 
+def test_building_time_from_integer_calendar_arrays(ts):
+    t = ts.utc(
+        array([2016, 2017]), array([12, 1]), array([31, 1]),
+        hour=[23, 0], minute=[59, 0], second=[60, 0],
+    )
+    assert t.utc_iso() == ['2016-12-31T23:59:60Z', '2017-01-01T00:00:00Z']
+
+
 def test_building_time_from_python_date(ts):
     d = dt_module.date(2020, 7, 22)
     t = ts.utc(d)

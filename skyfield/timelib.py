@@ -212,7 +212,8 @@ class Timescale(object):
         # And save the time more conventionally, counted in days.
         fraction += (seconds + sfraction) / DAY_S
         whole2 = floor(fraction)
-        whole += whole2
+        # The Julian day array can be integer-valued, while whole2 is float.
+        whole = whole + whole2
         fraction -= whole2
 
         t = Time(self, whole, fraction + tt_minus_tai)

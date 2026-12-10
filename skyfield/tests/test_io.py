@@ -15,7 +15,7 @@ except ImportError:
     from mock import patch
 
 from assay import assert_raises
-from skyfield import api
+from skyfield import api, iokit
 
 leap_second_text = (
     b'#  File expires on 28 June 2021\n'
@@ -108,6 +108,53 @@ def test_close_of_ephemeris(load):
     eph.close()
     assert eph.segments == []
     assert eph.codes == set()
+
+# A failed download should not leave its ".download" file behind (#625).
+
+class FailingConnection():
+    def __init__(self, exception):
+        self.exception = exception
+        self.headers = {}
+        self.reads = 0
+
+    def __call__(self, *args, **kw):  # Intercept urlopen()
+        return self
+
+    def read(self, blocksize):  # Intercept connection.read()
+        self.reads += 1
+        if self.reads == 1:
+            return b' 1973  2  1  43.4724\n'
+        if self.exception is None:
+            return b''
+        raise self.exception
+
+def test_failed_download_removes_temporary_file(load):
+    path = load.path_to('Leap_Second.dat')
+    with patch('skyfield.iokit.urlopen', FailingConnection(IOError('reset'))):
+        with assert_raises(IOError, 'error getting'):
+            iokit.download('http://example.com/Leap_Second.dat', path,
+                           verbose=False)
+    assert os.listdir(load.directory) == []
+
+def test_interrupted_download_removes_temporary_file(load):
+    path = load.path_to('Leap_Second.dat')
+    with patch('skyfield.iokit.urlopen',
+               FailingConnection(KeyboardInterrupt())):
+        with assert_raises(KeyboardInterrupt):
+            iokit.download('http://example.com/Leap_Second.dat', path,
+                           verbose=False)
+    assert os.listdir(load.directory) == []
+
+def test_failed_rename_removes_temporary_file(load):
+    path = load.path_to('Leap_Second.dat')
+    def fail(*args):
+        raise OSError('permission denied')
+    with patch('skyfield.iokit.urlopen', FailingConnection(None)), \
+         patch('skyfield.iokit._replace', fail):
+        with assert_raises(IOError, 'error renaming'):
+            iokit.download('http://example.com/Leap_Second.dat', path,
+                           verbose=False)
+    assert os.listdir(load.directory) == []
 
 # Impressive tests: synchronize threads to reproduce concurrency bugs.
 

@@ -523,8 +523,8 @@ def download(url, path, verbose=None, blocksize=128*1024, backup=False):
 
     # Download to the temporary filename.
 
-    with os.fdopen(fd, 'wb') as w:
-        try:
+    try:
+        with os.fdopen(fd, 'wb') as w:
             length = 0
             while True:
                 data = connection.read(blocksize)
@@ -535,8 +535,12 @@ def download(url, path, verbose=None, blocksize=128*1024, backup=False):
                 if bar is not None:
                     bar.report(length, content_length)
             w.flush()
-        except Exception as e:
-            raise IOError('error getting {0} - {1}'.format(url, e))
+    except Exception as e:
+        _remove_quietly(tempname)
+        raise IOError('error getting {0} - {1}'.format(url, e))
+    except BaseException:  # like KeyboardInterrupt: still clean up
+        _remove_quietly(tempname)
+        raise
 
     # Move the original out of the way, if requested.
 
@@ -548,8 +552,15 @@ def download(url, path, verbose=None, blocksize=128*1024, backup=False):
     try:
         _replace(tempname, path)
     except Exception as e:
+        _remove_quietly(tempname)
         raise IOError('error renaming {0} to {1} - {2}'.format(
             tempname, path, e))
+
+def _remove_quietly(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 def _rename_original(path):
     for n in itertools.count(1):
